@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KhoaGaming • Cửa Hàng Gaming Gear & Xử Lý Đơn Hàng Phân Tán</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <style>
+        :root {
+            --blue: #3b82f6;
+            --blue-dark: #2563eb;
+            --red-hot: #ef4444;
+            --glass-bg: rgba(15, 23, 42, 0.72);
+            --glass-card: rgba(17, 24, 39, 0.78);
+            --glass-border: rgba(255, 255, 255, 0.16);
+            --text-main: #f8fafc;
+            --text-sub: #cbd5e1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--text-main);
+            line-height: 1.5;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+            background: #0b1120;
+        }
+
+        /* Lớp ảnh nền được xoay ngang 90 độ cố định toàn màn hình */
+        .rotated-bg {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 100vh;
+            height: 100vw;
+            transform: translate(-50%, -50%) rotate(-90deg);
+            background-image: url('/bg.jpg');
+            background-size: cover;
+            background-position: center;
+            z-index: -2;
+        }
+        /* Lớp phủ tối nhẹ để chữ và sản phẩm nổi bật rõ nét */
+        .bg-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(9, 13, 26, 0.35);
+            z-index: -1;
+        }
+
+        /* Header Top */
+        .header {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--glass-border);
+            position: sticky; top: 0; z-index: 100;
+        }
+        .header-top {
+            max-width: 1280px; margin: 0 auto; padding: 14px 20px;
+            display: flex; align-items: center; justify-content: space-between; gap: 24px;
+        }
+        .brand {
+            font-size: 25px; font-weight: 900; letter-spacing: -0.5px;
+            color: #ffffff; text-decoration: none; display: flex; align-items: center;
+        }
+        .brand span { color: #60a5fa; }
+
+        .search-box {
+            flex: 1; max-width: 520px; display: flex; align-items: center;
+            border: 1px solid var(--glass-border); border-radius: 999px; padding: 3px 4px 3px 16px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        .search-box:focus-within { border-color: #60a5fa; background: rgba(15, 23, 42, 0.85); }
+        .search-box input {
+            flex: 1; border: none; background: transparent; outline: none; font-size: 14px; color: white;
+        }
+        .search-box input::placeholder { color: #cbd5e1; }
+        .search-btn {
+            width: 36px; height: 36px; border-radius: 50%; border: none;
+            background: var(--blue); color: white; cursor: pointer; font-size: 15px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .header-info { display: flex; align-items: center; gap: 20px; font-size: 13px; }
+        .info-item { display: flex; align-items: center; gap: 8px; }
+        .info-icon {
+            width: 34px; height: 34px; border-radius: 50%; background: rgba(59, 130, 246, 0.25);
+            color: #93c5fd; display: flex; align-items: center; justify-content: center; font-size: 16px;
+        }
+        .info-item small { display: block; color: var(--text-sub); font-size: 11px; }
+        .info-item strong { color: #93c5fd; font-weight: 700; }
+
+        /* Nav Strip */
+        .nav-bar {
+            max-width: 1280px; margin: 0 auto; padding: 10px 20px;
+            display: flex; align-items: center; justify-content: space-between;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .nav-left { display: flex; align-items: center; gap: 18px; }
+        .cat-pill-btn {
+            display: flex; align-items: center; gap: 8px;
+            background: rgba(255, 255, 255, 0.1); border: 1px solid var(--glass-border);
+            padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; color: white;
+        }
+        .cat-icon {
+            width: 22px; height: 22px; border-radius: 50%; background: var(--blue);
+            color: white; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
+        }
+        .nav-links { display: flex; gap: 14px; font-size: 13.5px; font-weight: 500; color: #e2e8f0; }
+        .nav-links a { text-decoration: none; color: inherit; padding: 5px 14px; border-radius: 999px; }
+        .nav-links a.active { background: var(--blue); color: white; font-weight: 600; }
+
+        .nav-right { display: flex; align-items: center; gap: 10px; }
+        .signalr-pill {
+            display: flex; align-items: center; gap: 6px; padding: 6px 12px;
+            border-radius: 999px; font-size: 12px; font-weight: 600;
+            background: rgba(239, 68, 68, 0.25); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4);
+        }
+        .signalr-pill.online {
+            background: rgba(16, 185, 129, 0.25); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+        .cart-trigger {
+            display: flex; align-items: center; gap: 8px; background: var(--blue);
+            color: white; border: none; padding: 8px 16px; border-radius: 999px;
+            font-weight: 700; font-size: 13px; cursor: pointer;
+        }
+
+        /* Main Container */
+        .container { max-width: 1280px; margin: 22px auto; padding: 0 20px; }
+
+        /* Bento Hero Grid */
+        .bento-hero {
+            display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; margin-bottom: 30px;
+        }
+        .hero-main {
+            background: linear-gradient(135deg, rgba(109, 40, 217, 0.85), rgba(30, 27, 75, 0.88));
+            backdrop-filter: blur(10px); border: 1px solid var(--glass-border);
+            border-radius: 20px; padding: 34px; color: white; position: relative;
+            display: flex; flex-direction: column; justify-content: space-between; min-height: 300px;
+        }
+        .discount-circle {
+            position: absolute; top: 18px; left: 18px; width: 66px; height: 66px;
+            border-radius: 50%; background: var(--red-hot); color: white;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 18px; box-shadow: 0 6px 16px rgba(239,68,68,0.5);
+        }
+        .hero-main-content { text-align: center; margin-top: 18px; }
+        .hero-main-content h1 { font-size: 28px; font-weight: 800; margin-bottom: 8px; }
+        .hero-main-content p { font-size: 13.5px; color: #e2e8f0; margin-bottom: 16px; }
+        .btn-hero-blue {
+            background: var(--blue); color: white; border: none; padding: 9px 22px;
+            border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+        }
+        .hero-visual { font-size: 76px; text-align: center; margin-top: 8px; }
+
+        .hero-right { display: flex; flex-direction: column; gap: 18px; }
+        .hero-top-card {
+            background: var(--glass-card); backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px; padding: 22px 26px; flex: 1;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .hero-top-card h2 { font-size: 20px; font-weight: 800; color: white; margin-bottom: 12px; }
+        .countdown { display: flex; gap: 8px; margin-bottom: 14px; }
+        .cd-box {
+            background: rgba(255, 255, 255, 0.12); padding: 6px 10px; border-radius: 8px;
+            text-align: center; min-width: 48px; border: 1px solid var(--glass-border);
+        }
+        .cd-box strong { display: block; font-size: 15px; color: white; }
+        .cd-box span { font-size: 10px; color: var(--text-sub); }
+
+        .hero-bottom-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+        .mini-banner {
+            border-radius: 18px; padding: 20px; color: white;
+            display: flex; align-items: center; justify-content: space-between;
+            backdrop-filter: blur(10px); border: 1px solid var(--glass-border);
+        }
+        .mini-blue { background: linear-gradient(135deg, rgba(37, 99, 235, 0.85), rgba(96, 165, 250, 0.85)); }
+        .mini-amber { background: linear-gradient(135deg, rgba(217, 119, 6, 0.88), rgba(245, 158, 11, 0.88)); }
+        .mini-banner h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+        .mini-banner p { font-size: 11.5px; opacity: 0.92; margin-bottom: 10px; }
+        .btn-white-sm {
+            background: white; color: #0f172a; border: none; padding: 5px 12px;
+            border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;
+        }
+
+        /* Categories Strip */
+        .section-title { font-size: 20px; font-weight: 800; margin-bottom: 16px; color: white; text-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+        .cat-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 32px;
+        }
+        .cat-card {
+            background: var(--glass-card); backdrop-filter: blur(12px);
+            border-radius: 14px; padding: 16px 10px; text-align: center;
+            border: 1px solid var(--glass-border); cursor: pointer; transition: all 0.2s;
+        }
+        .cat-card:hover, .cat-card.active {
+            border-color: #60a5fa; background: rgba(37, 99, 235, 0.28); transform: translateY(-2px);
+        }
+        .cat-emoji { font-size: 36px; margin-bottom: 8px; display: block; }
+        .cat-name { font-size: 13px; font-weight: 700; color: white; }
+        .cat-count { font-size: 11.5px; color: var(--text-sub); margin-top: 2px; }
+
+        /* Deals / Products + Cart Layout */
+        .store-grid { display: grid; grid-template-columns: 1fr 360px; gap: 22px; align-items: start; margin-bottom: 32px; }
+        .products-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .prod-card {
+            background: var(--glass-card); backdrop-filter: blur(12px);
+            border-radius: 16px; padding: 16px; border: 1px solid var(--glass-border);
+            position: relative; display: flex; flex-direction: column; justify-content: space-between;
+            transition: all 0.2s;
+        }
+        .prod-card:hover { border-color: #60a5fa; transform: translateY(-3px); }
+        .tag-hot {
+            position: absolute; top: 12px; left: 12px; background: var(--red-hot);
+            color: white; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+        }
+        .tag-new {
+            position: absolute; top: 36px; left: 12px; background: #16a34a;
+            color: white; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+        }
+        .prod-img {
+            height: 125px; display: flex; align-items: center; justify-content: center;
+            font-size: 56px; margin: 10px 0;
+        }
+        .prod-title { font-size: 14px; font-weight: 700; color: white; margin-bottom: 6px; min-height: 40px; }
+        .prod-price { font-size: 16px; font-weight: 800; color: #60a5fa; margin-bottom: 12px; }
+        .prod-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .btn-outline-blue {
+            background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4);
+            padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .btn-solid-blue {
+            background: var(--blue); color: white; border: none;
+            padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+
+        /* Checkout Sidebar */
+        .checkout-box {
+            background: var(--glass-card); backdrop-filter: blur(14px);
+            border-radius: 16px; padding: 20px; border: 1px solid var(--glass-border);
+            position: sticky; top: 115px;
+        }
+        .cart-items { max-height: 220px; overflow-y: auto; margin: 12px 0; border-top: 1px solid var(--glass-border); border-bottom: 1px solid var(--glass-border); }
+        .cart-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dashed var(--glass-border); font-size: 13px; }
+        .qty-btn { width: 24px; height: 24px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.1); color: white; border-radius: 6px; cursor: pointer; font-weight: 700; }
+        .input-cust {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--glass-border); border-radius: 10px;
+            background: rgba(15, 23, 42, 0.75); color: white;
+            font-size: 14px; margin: 6px 0 14px; outline: none;
+        }
+        .input-cust:focus { border-color: #60a5fa; }
+        .btn-order-now {
+            width: 100%; padding: 12px; background: var(--blue); color: white; border: none;
+            border-radius: 10px; font-weight: 700; font-size: 14px; cursor: pointer;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+        }
+        .btn-order-now:hover { background: var(--blue-dark); }
+
+        /* Realtime Orders Panel */
+        .orders-panel {
+            background: var(--glass-card); backdrop-filter: blur(14px);
+            border-radius: 16px; padding: 22px; border: 1px solid var(--glass-border);
+        }
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+        .kpi-card { background: rgba(15, 23, 42, 0.65); border: 1px solid var(--glass-border); padding: 14px 18px; border-radius: 12px; }
+        .kpi-card span { font-size: 12px; color: var(--text-sub); font-weight: 600; }
+        .kpi-card strong { display: block; font-size: 24px; margin-top: 4px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+        th { background: rgba(15, 23, 42, 0.7); text-align: left; padding: 12px; font-size: 12px; color: var(--text-sub); text-transform: uppercase; border-bottom: 1px solid var(--glass-border); }
+        td { padding: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+        .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; display: inline-block; }
+        .Pending { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+        .Processing { background: rgba(59, 130, 246, 0.25); color: #60a5fa; }
+        .Completed { background: rgba(16, 185, 129, 0.25); color: #34d399; }
+        .Failed { background: rgba(239, 68, 68, 0.25); color: #f87171; }
+
+        .console-box {
+            margin-top: 16px; background: rgba(6, 10, 20, 0.88); color: #38bdf8; padding: 12px 16px;
+            border-radius: 12px; border: 1px solid var(--glass-border);
+            font-family: 'JetBrains Mono', monospace; font-size: 12px; height: 115px; overflow-y: auto;
+        }
+
+        .toast-wrap { position: fixed; bottom: 20px; right: 20px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+        .toast {
+            background: rgba(15, 23, 42, 0.95); color: white; padding: 12px 16px; border-radius: 10px;
+            border-left: 4px solid #60a5fa; font-size: 13px; box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        }
+
+        @media (max-width: 1024px) {
+            .bento-hero, .store-grid { grid-template-columns: 1fr; }
+            .cat-grid { grid-template-columns: repeat(3, 1fr); }
+            .products-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="rotated-bg"></div>
+<div class="bg-overlay"></div>
+
+<header class="header">
+    <div class="header-top">
+        <a href="#" class="brand">Khoa<span>Gaming</span></a>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Tìm laptop gaming, chuột, bàn phím, tai nghe..." oninput="renderProducts()">
+            <button class="search-btn" onclick="renderProducts()">🔍</button>
+        </div>
+
+        <div class="header-info">
+            <div class="info-item">
+                <div class="info-icon">🎧</div>
+                <div><small>Hỗ trợ 24/7</small><strong>0888.090.838</strong></div>
+            </div>
+            <div class="info-item">
+                <div class="info-icon">🌐</div>
+                <div><small>Giao hàng</small><strong>Toàn quốc</strong></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="nav-bar">
+        <div class="nav-left">
+            <div class="cat-pill-btn"><span class="cat-icon">☰</span> Danh Mục Gaming</div>
+            <nav class="nav-links">
+                <a href="#" class="active" onclick="filterCat('ALL', this); return false;">Trang Chủ</a>
+                <a href="#deals">Ưu Đãi Gaming</a>
+                <a href="#tracking">Theo Dõi Đơn Hàng</a>
+            </nav>
+        </div>
+        <div class="nav-right">
+            <div id="signalrStatus" class="signalr-pill">
+                <span class="dot"></span>
+                <span id="signalrText">SignalR: Đang kết nối</span>
+            </div>
+            <button class="cart-trigger" onclick="document.getElementById('customerName').focus()">
+                🛒 Giỏ hàng (<span id="cartCount">1</span>)
+            </button>
+        </div>
+    </div>
+</header>
+
+<div class="container">
+    <!-- Bento Hero Section -->
+    <section class="bento-hero">
+        <div class="hero-main">
+            <div class="discount-circle">-51%</div>
+            <div class="hero-main-content">
+                <h1>Tuần lễ siêu sale KhoaGaming</h1>
+                <p>Laptop Gaming, Bàn phím cơ, Chuột không dây — Xử lý đơn hàng phân tán tức thì</p>
+                <button class="btn-hero-blue" onclick="document.getElementById('deals').scrollIntoView({behavior:'smooth'})">Xem Ngay</button>
+            </div>
+            <div class="hero-visual">💻 🎮 🎧</div>
+        </div>
+
+        <div class="hero-right">
+            <div class="hero-top-card">
+                <div>
+                    <h2>Tai nghe Aurora RGB</h2>
+                    <div class="countdown">
+                        <div class="cd-box"><strong>02</strong><span>Ngày</span></div>
+                        <div class="cd-box"><strong>14</strong><span>Giờ</span></div>
+                        <div class="cd-box"><strong>35</strong><span>Phút</span></div>
+                        <div class="cd-box"><strong>48</strong><span>Giây</span></div>
+                    </div>
+                    <button class="btn-hero-blue" onclick="addToCart(4)">Thêm Ngay</button>
+                </div>
+                <div style="font-size:74px;">🎧</div>
+            </div>
+
+            <div class="hero-bottom-row">
+                <div class="mini-banner mini-blue">
+                    <div>
+                        <h3>New Dual Sense</h3>
+                        <p>For PlayStation 5</p>
+                        <button class="btn-white-sm" onclick="addToCart(5)">Đặt Ngay</button>
+                    </div>
+                    <div style="font-size:48px;">🎮</div>
+                </div>
+                <div class="mini-banner mini-amber">
+                    <div>
+                        <h3>MSI Katana 15</h3>
+                        <p>RTX 4060 Gaming</p>
+                        <button class="btn-white-sm" onclick="addToCart(1)">Đặt Ngay</button>
+                    </div>
+                    <div style="font-size:48px;">💻</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Danh mục sản phẩm -->
+    <section>
+        <h2 class="section-title">Danh mục sản phẩm</h2>
+        <div class="cat-grid">
+            <div class="cat-card active" onclick="filterCat('ALL', this)">
+                <span class="cat-emoji">🖥️</span>
+                <div class="cat-name">Tất Cả Sản Phẩm</div>
+                <div class="cat-count">5 sản phẩm</div>
+            </div>
+            <div class="cat-card" onclick="filterCat('Laptop', this)">
+                <span class="cat-emoji">💻</span>
+                <div class="cat-name">Laptop Gaming</div>
+                <div class="cat-count">1 sản phẩm</div>
+            </div>
+            <div class="cat-card" onclick="filterCat('Monitor', this)">
+                <span class="cat-emoji">🖵</span>
+                <div class="cat-name">Gaming Monitors</div>
+                <div class="cat-count">1 sản phẩm</div>
+            </div>
+            <div class="cat-card" onclick="filterCat('Gear', this)">
+                <span class="cat-emoji">⌨️</span>
+                <div class="cat-name">Gaming Gear</div>
+                <div class="cat-count">2 sản phẩm</div>
+            </div>
+            <div class="cat-card" onclick="filterCat('Fail', this)">
+                <span class="cat-emoji">⚠️</span>
+                <div class="cat-name">Test Lỗi Kho</div>
+                <div class="cat-count">Demo Failed</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Ưu đãi & Giỏ hàng đặt đơn -->
+    <section id="deals" class="store-grid">
+        <div>
+            <h2 class="section-title">Sản phẩm nổi bật (5 món)</h2>
+            <div class="products-grid" id="productsGrid"></div>
+        </div>
+
+        <div class="checkout-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="font-size:16px; font-weight:800;">Giỏ Hàng Đặt Đơn</h3>
+                <button onclick="cart=[]; renderCart();" style="background:none; border:none; color:#f87171; font-size:12px; cursor:pointer; font-weight:600;">Xóa hết</button>
+            </div>
+
+            <div class="cart-items" id="cartList"></div>
+
+            <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:12px;">
+                <span>Tổng thanh toán:</span>
+                <span style="color:#60a5fa; font-size:18px;" id="totalPrice">0 ₫</span>
+            </div>
+
+            <label style="font-size:12.5px; font-weight:600; color:#e2e8f0;">Tên khách hàng *</label>
+            <input type="text" id="customerName" class="input-cust" value="Nguyễn Bá Đăng Khoa" placeholder="Nhập họ tên...">
+
+            <button class="btn-order-now" onclick="submitOrder()">Đặt Hàng Ngay</button>
+        </div>
+    </section>
+
+    <!-- Bảng theo dõi trạng thái xử lý đơn hàng Realtime -->
+    <section id="tracking" class="orders-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <h2 class="section-title" style="margin:0;">Theo Dõi Xử Lý Đơn Hàng Phân Tán (SignalR Realtime)</h2>
+            <button onclick="loadOrders()" style="background:rgba(255,255,255,0.12); color:white; border:1px solid var(--glass-border); padding:7px 14px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;">↻ Làm mới</button>
+        </div>
+
+        <div class="kpi-row">
+            <div class="kpi-card"><span>Tổng đơn PostgreSQL</span><strong id="kpiTotal">0</strong></div>
+            <div class="kpi-card"><span>Đang xử lý (Worker)</span><strong id="kpiProc" style="color:#60a5fa;">0</strong></div>
+            <div class="kpi-card"><span>Hoàn thành</span><strong id="kpiDone" style="color:#34d399;">0</strong></div>
+            <div class="kpi-card"><span>Thất bại (Failed)</span><strong id="kpiFail" style="color:#f87171;">0</strong></div>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Mã Đơn</th>
+                        <th>Khách Hàng</th>
+                        <th>Sản Phẩm</th>
+                        <th>Thời Gian</th>
+                        <th>Trạng Thái</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTable"></tbody>
+            </table>
+        </div>
+
+        <div class="console-box" id="signalrLogs"></div>
+    </section>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+    let ORDER_API = "http://localhost:5001";
+    let HUB_URL = "http://localhost:5002/orderHub";
+    let activeCat = "ALL";
+
+    const PRODUCTS = [
+        { id: 1, name: "Laptop Gaming MSI Katana 15 B13VFK", cat: "Laptop", price: 24990000, icon: "💻", isNew: true },
+        { id: 2, name: "Màn hình Gaming 4K UHD 144Hz 27 inch", cat: "Monitor", price: 11490000, icon: "🖵", isNew: false },
+        { id: 3, name: "Bộ Bàn Phím Cơ & Chuột Không Dây Pro", cat: "Gear", price: 2450000, icon: "⌨️", isNew: true },
+        { id: 4, name: "Tai Nghe Gaming Không Dây Aurora RGB", cat: "Gear", price: 3290000, icon: "🎧", isNew: false },
+        { id: 5, name: "Tay Cầm Sony DualSense PS5 (Test fail)", cat: "Fail", price: 1890000, icon: "🎮", isNew: false }
+    ];
+
+    let cart = [{ name: "Laptop Gaming MSI Katana 15 B13VFK", price: 24990000, quantity: 1 }];
+
+    function addLog(msg) {
+        const box = document.getElementById("signalrLogs");
+        box.innerHTML = `<div>[${new Date().toLocaleTimeString("vi-VN")}] ${msg}</div>` + box.innerHTML;
+    }
+
+    function showToast(title, body) {
+        const wrap = document.getElementById("toastWrap");
+        const div = document.createElement("div");
+        div.className = "toast";
+        div.innerHTML = `<strong>${title}</strong><div style="font-size:12px; color:#cbd5e1; margin-top:2px;">${body}</div>`;
+        wrap.appendChild(div);
+        setTimeout(() => div.remove(), 4000);
+    }
+
+    function filterCat(cat, el) {
+        activeCat = cat;
+        document.querySelectorAll(".cat-card, .nav-links a").forEach(x => x.classList.remove("active"));
+        if (el) el.classList.add("active");
+        renderProducts();
+    }
+
+    function renderProducts() {
+        const kw = document.getElementById("searchInput").value.toLowerCase().trim();
+        const filtered = PRODUCTS.filter(p =>
+            (activeCat === "ALL" || p.cat === activeCat) &&
+            p.name.toLowerCase().includes(kw)
+        );
+
+        document.getElementById("productsGrid").innerHTML = filtered.map(p => `
+            <div class="prod-card">
+                <span class="tag-hot">HOT</span>
+                ${p.isNew ? '<span class="tag-new">NEW</span>' : ''}
+                <div>
+                    <div class="prod-img">${p.icon}</div>
+                    <div class="prod-title">${p.name}</div>
+                </div>
+                <div>
+                    <div class="prod-price">${p.price.toLocaleString("vi-VN")} ₫</div>
+                    <div class="prod-btns">
+                        <button class="btn-outline-blue" onclick="addToCart(${p.id})">+ Giỏ hàng</button>
+                        <button class="btn-solid-blue" onclick="buyNow(${p.id})">Mua ngay</button>
+                    </div>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function renderCart() {
+        const totalQty = cart.reduce((s, i) => s + i.quantity, 0);
+        const totalAmt = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+        document.getElementById("cartCount").textContent = totalQty;
+        document.getElementById("totalPrice").textContent = totalAmt.toLocaleString("vi-VN") + " ₫";
+
+        const box = document.getElementById("cartList");
+        if (cart.length === 0) {
+            box.innerHTML = `<div style="padding:20px 0; text-align:center; color:#94a3b8; font-size:13px;">Giỏ hàng đang trống</div>`;
+            return;
+        }
+        box.innerHTML = cart.map((item, idx) => `
+            <div class="cart-row">
+                <div style="flex:1; padding-right:8px;">
+                    <div style="font-weight:600;">${item.name}</div>
+                    <div style="font-size:12px; color:#60a5fa; font-weight:700;">${item.price.toLocaleString("vi-VN")} ₫</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <button class="qty-btn" onclick="updateQty(${idx}, -1)">-</button>
+                    <strong>${item.quantity}</strong>
+                    <button class="qty-btn" onclick="updateQty(${idx}, 1)">+</button>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function addToCart(id) {
+        const p = PRODUCTS.find(x => x.id === id);
+        if (!p) return;
+        const found = cart.find(c => c.name === p.name);
+        if (found) found.quantity++;
+        else cart.push({ name: p.name, price: p.price, quantity: 1 });
+        renderCart();
+        showToast("Đã thêm vào giỏ", p.name);
+    }
+
+    function buyNow(id) {
+        const p = PRODUCTS.find(x => x.id === id);
+        if (!p) return;
+        cart = [{ name: p.name, price: p.price, quantity: 1 }];
+        renderCart();
+        submitOrder();
+    }
+
+    function updateQty(idx, d) {
+        cart[idx].quantity += d;
+        if (cart[idx].quantity <= 0) cart.splice(idx, 1);
+        renderCart();
+    }
+
+    async function submitOrder() {
+        const customerName = document.getElementById("customerName").value.trim();
+        if (!customerName || cart.length === 0) return alert("Vui lòng nhập tên khách hàng và chọn sản phẩm!");
+
+        const res = await fetch(`${ORDER_API}/orders`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                customerName,
+                items: cart.map(c => ({ productName: c.name, quantity: c.quantity }))
+            })
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            addLog(`Đã đặt đơn #${data.id.substring(0, 8)} (${customerName}) -> Pending`);
+            showToast("Đặt hàng thành công!", `Mã đơn #${data.id.substring(0, 8)} đã đẩy sang RabbitMQ.`);
+            cart = [];
+            renderCart();
+            await loadOrders();
+        }
+    }
+
+    async function loadOrders() {
+        try {
+            const res = await fetch(`${ORDER_API}/orders`);
+            const orders = await res.json();
+            document.getElementById("kpiTotal").textContent = orders.length;
+            document.getElementById("kpiProc").textContent = orders.filter(o => o.status === "Pending" || o.status === "Processing").length;
+            document.getElementById("kpiDone").textContent = orders.filter(o => o.status === "Completed").length;
+            document.getElementById("kpiFail").textContent = orders.filter(o => o.status === "Failed").length;
+
+            document.getElementById("ordersTable").innerHTML = orders.map(o => `
+                <tr>
+                    <td><code>${o.id.substring(0, 8)}...</code></td>
+                    <td><strong>${o.customerName}</strong></td>
+                    <td>${o.items.map(i => `${i.productName} (x${i.quantity})`).join("<br>")}</td>
+                    <td style="color:#cbd5e1; font-size:12px;">${new Date(o.createdAt).toLocaleString("vi-VN")}</td>
+                    <td><span class="badge ${o.status}">${o.status}</span></td>
+                </tr>
+            `).join("");
+        } catch (e) {}
+    }
+
+    async function init() {
+        renderProducts();
+        renderCart();
+        try {
+            const res = await fetch("/config");
+            const cfg = await res.json();
+            ORDER_API = cfg.orderApiUrl;
+            HUB_URL = cfg.notificationHubUrl;
+        } catch (e) {}
+
+        await loadOrders();
+
+        const conn = new signalR.HubConnectionBuilder().withUrl(HUB_URL).withAutomaticReconnect().build();
+        conn.on("ReceiveOrderStatus", (d) => {
+            const id = d.orderId || d.OrderId;
+            const status = d.status || d.Status;
+            const msg = d.message || d.Message;
+            addLog(`SignalR Realtime: Đơn #${id.substring(0, 8)} -> [${status}] ${msg}`);
+            showToast(`Đơn #${id.substring(0, 8)} • ${status}`, msg);
+            loadOrders();
+        });
+
+        try {
+            await conn.start();
+            document.getElementById("signalrStatus").classList.add("online");
+            document.getElementById("signalrText").textContent = "SignalR: Trực tuyến";
+            addLog("Kết nối thành công tới NotificationService SignalR Hub.");
+        } catch (err) {
+            addLog("Lỗi kết nối SignalR: " + err);
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
