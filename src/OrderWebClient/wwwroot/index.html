@@ -222,10 +222,7 @@
             position: absolute; top: 36px; left: 12px; background: #16a34a;
             color: white; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
         }
-        .prod-img {
-            height: 125px; display: flex; align-items: center; justify-content: center;
-            font-size: 56px; margin: 10px 0;
-        }
+        .prod-img { height: 145px; display: flex; align-items: center; justify-content: center; margin: 10px 0; padding: 8px; font-size: 13px; color: #94a3b8; overflow: hidden; } .prod-img img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
         .prod-title { font-size: 14px; font-weight: 700; color: white; margin-bottom: 6px; min-height: 40px; }
         .prod-price { font-size: 16px; font-weight: 800; color: #60a5fa; margin-bottom: 12px; }
         .prod-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -494,11 +491,11 @@
     let activeCat = "ALL";
 
     const PRODUCTS = [
-        { id: 1, name: "Laptop Gaming MSI Katana 15 B13VFK", cat: "Laptop", price: 24990000, icon: "💻", isNew: true },
-        { id: 2, name: "Màn hình Gaming 4K UHD 144Hz 27 inch", cat: "Monitor", price: 11490000, icon: "🖵", isNew: false },
-        { id: 3, name: "Bộ Bàn Phím Cơ & Chuột Không Dây Pro", cat: "Gear", price: 2450000, icon: "⌨️", isNew: true },
-        { id: 4, name: "Tai Nghe Gaming Không Dây Aurora RGB", cat: "Gear", price: 3290000, icon: "🎧", isNew: false },
-        { id: 5, name: "Tay Cầm Sony DualSense PS5 (Test fail)", cat: "Fail", price: 1890000, icon: "🎮", isNew: false }
+        { id: 1, name: "Laptop Gaming MSI Katana 15 B13VFK", cat: "Laptop", price: 24990000, img: "/sp1.jpg", isNew: true },
+        { id: 2, name: "Màn hình Gaming 4K UHD 144Hz 27 inch", cat: "Monitor", price: 11490000, img: "/sp2.png", isNew: false },
+        { id: 3, name: "Bộ Bàn Phím Cơ & Chuột Không Dây Pro", cat: "Gear", price: 2450000, img: "/sp3.png", isNew: true },
+        { id: 4, name: "Tai Nghe Gaming Không Dây Aurora RGB", cat: "Gear", price: 3290000, img: "/sp4.png", isNew: false },
+        { id: 5, name: "Tay Cầm Sony DualSense PS5 (Test fail)", cat: "Fail", price: 1890000, img: "/sp5.png", isNew: false }
     ];
 
     let cart = [{ name: "Laptop Gaming MSI Katana 15 B13VFK", price: 24990000, quantity: 1 }];
@@ -536,7 +533,7 @@
                 <span class="tag-hot">HOT</span>
                 ${p.isNew ? '<span class="tag-new">NEW</span>' : ''}
                 <div>
-                    <div class="prod-img">${p.icon}</div>
+                    <div class="prod-img"><img src="${p.img}?v=2" alt="${p.name}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src=this.src.replace('.png','.jpg');}else if(this.dataset.t==1){this.dataset.t=2;this.src=this.src.replace('.jpg','.jpeg');}else if(this.dataset.t==2){this.dataset.t=3;this.src=this.src.replace('.jpeg','.webp');}"></div>
                     <div class="prod-title">${p.name}</div>
                 </div>
                 <div>
@@ -680,3 +677,6 @@
 </script>
 </body>
 </html>
+
+
+
