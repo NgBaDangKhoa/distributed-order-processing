@@ -41,7 +41,21 @@ public class Worker : BackgroundService
                 connection = await factory.CreateConnectionAsync(stoppingToken);
                 channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
 
-                await channel.QueueDeclareAsync(orderQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
+                // 1. Khai báo Dead Letter Exchange & Dead Letter Queue
+await channel.ExchangeDeclareAsync("orders.dlx", ExchangeType.Direct, durable: true, cancellationToken: stoppingToken);
+await channel.QueueDeclareAsync("orders.dlq", durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
+await channel.QueueBindAsync("orders.dlq", "orders.dlx", "orders.failed", cancellationToken: stoppingToken);
+
+// 2. Gắn DLX/DLQ vào hàng đợi chính orderQueue
+var args = new Dictionary<string, object?>
+{
+    { "x-dead-letter-exchange", "orders.dlx" },
+    { "x-dead-letter-routing-key", "orders.failed" }
+};
+await channel.QueueDeclareAsync(orderQueue, durable: true, exclusive: false, autoDelete: false, arguments: args, cancellationToken: stoppingToken);
+
+// Giữ nguyên dòng statusQueue cũ bên dưới:
+await channel.QueueDeclareAsync(statusQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
                 await channel.QueueDeclareAsync(statusQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
                 await channel.BasicQosAsync(prefetchSize: 0, prefetchCount: 1, global: false, cancellationToken: stoppingToken);
 
@@ -61,20 +75,38 @@ public class Worker : BackgroundService
         consumer.ReceivedAsync += async (_, ea) =>
         {
             var json = Encoding.UTF8.GetString(ea.Body.ToArray());
-            try
+            const int maxRetries = 3;
+    bool success = false;
+
+    for (int attempt = 1; attempt <= maxRetries; attempt++)
+    {
+        try
+        {
+            var orderEvent = JsonSerializer.Deserialize<OrderCreatedEvent>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (orderEvent is not null)
             {
-                var orderEvent = JsonSerializer.Deserialize<OrderCreatedEvent>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                if (orderEvent is not null)
-                {
-                    await ProcessOrderAsync(orderEvent, channel, statusQueue, stoppingToken);
-                }
-                await channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken: stoppingToken);
+                await ProcessOrderAsync(orderEvent, channel, statusQueue, stoppingToken);
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "[OrderWorker] Loi khi xu ly message: {Json}", json);
-                await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false, cancellationToken: stoppingToken);
-            }
+            success = true;
+            break;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[OrderWorker] Lỗi xử lý đơn lần {Attempt}/{MaxRetries}: {Json}", attempt, maxRetries, json);
+            if (attempt < maxRetries)
+                await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
+        }
+    }
+
+    if (success)
+    {
+        await channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken: stoppingToken);
+    }
+    else
+    {
+        _logger.LogError("[OrderWorker] Đơn thất bại sau {MaxRetries} lần thử -> đẩy vào orders.dlq: {Json}", maxRetries, json);
+        await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false, cancellationToken: stoppingToken);
+    }
         };
 
         await channel.BasicConsumeAsync(queue: orderQueue, autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
