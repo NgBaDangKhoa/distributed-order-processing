@@ -31,13 +31,17 @@ public class RabbitMqPublisher
 
         await using var connection = await factory.CreateConnectionAsync();
         await using var channel = await connection.CreateChannelAsync();
-
+var args = new Dictionary<string, object?>
+{
+    { "x-dead-letter-exchange", "orders.dlx" },
+    { "x-dead-letter-routing-key", "orders.failed" }
+};
         await channel.QueueDeclareAsync(
             queue: queueName,
             durable: true,
             exclusive: false,
             autoDelete: false,
-            arguments: null);
+            arguments: args);
 
         var json = JsonSerializer.Serialize(message);
         var body = Encoding.UTF8.GetBytes(json);
