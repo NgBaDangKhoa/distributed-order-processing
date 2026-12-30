@@ -97,5 +97,22 @@ app.MapGet("/orders/{id:guid}", async (Guid id, OrderDbContext db) =>
 
     return order is not null ? Results.Ok(order) : Results.NotFound(new { Message = "Khong tim thay don hang." });
 });
-
+app.MapGet("/health", async (OrderDbContext db) =>
+{
+    try
+    {
+        var canConnectDb = await db.Database.CanConnectAsync();
+        return Results.Ok(new
+        {
+            service = "OrderApi",
+            status = canConnectDb ? "Healthy" : "Degraded",
+            database = canConnectDb ? "Connected" : "Disconnected",
+            timestamp = DateTime.UtcNow
+        });
+    }
+    catch (Exception ex)
+    {
+        return Results.Problem(detail: ex.Message, statusCode: 503, title: "OrderApi Unhealthy");
+    }
+});
 app.Run();

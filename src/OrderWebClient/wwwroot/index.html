@@ -330,6 +330,11 @@
                 <a href="#tracking">Theo Dõi Đơn Hàng</a>
             </nav>
         </div>
+        <div id="system-health" style="display:flex;gap:12px;font-size:13px;align-items:center;margin-top:8px;">
+    <span id="health-api">● OrderApi: đang kiểm tra...</span>
+    <span id="health-db">● PostgreSQL: đang kiểm tra...</span>
+    <span id="health-notify">● Notification: đang kiểm tra...</span>
+</div>
         <div class="nav-right">
             <div id="signalrStatus" class="signalr-pill">
                 <span class="dot"></span>
@@ -674,6 +679,35 @@
     }
 
     init();
+    async function checkSystemHealth() {
+    // 1. Check OrderApi & PostgreSQL
+    try {
+        const res = await fetch('http://localhost:5001/health');
+        const data = await res.json();
+        document.getElementById('health-api').innerHTML =
+            `<span style="color:#22c55e;">●</span> OrderApi: <b>${data.status}</b>`;
+        document.getElementById('health-db').innerHTML =
+            `<span style="color:${data.database === 'Connected' ? '#22c55e' : '#ef4444'};">●</span> PostgreSQL: <b>${data.database}</b>`;
+    } catch {
+        document.getElementById('health-api').innerHTML = `<span style="color:#ef4444;">●</span> OrderApi: <b>Offline</b>`;
+        document.getElementById('health-db').innerHTML = `<span style="color:#ef4444;">●</span> PostgreSQL: <b>Unknown</b>`;
+    }
+
+    // 2. Check NotificationService
+    try {
+        const res = await fetch(`http://localhost:5002/health`);
+        if (res.ok) {
+            document.getElementById('health-notify').innerHTML = `<span style="color:#22c55e;">●</span> Notification: <b>Healthy</b>`;
+        } else {
+            throw new Error();
+        }
+    } catch {
+        document.getElementById('health-notify').innerHTML = `<span style="color:#ef4444;">●</span> Notification: <b>Offline</b>`;
+    }
+}
+
+checkSystemHealth();
+setInterval(checkSystemHealth, 10000);
 </script>
 </body>
 </html>
