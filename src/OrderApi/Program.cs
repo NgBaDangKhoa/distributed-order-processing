@@ -115,4 +115,29 @@ app.MapGet("/health", async (OrderDbContext db) =>
         return Results.Problem(detail: ex.Message, statusCode: 503, title: "OrderApi Unhealthy");
     }
 });
+// Dán đoạn code endpoint retry vào ngay đây (dòng 100):
+app.MapPost("/api/orders/{id:guid}/retry", async (Guid id, OrderDbContext db, RabbitMqPublisher publisher) =>
+{
+    var order = await db.Orders
+    .Include(o => o.Items)
+    .FirstOrDefaultAsync(o => o.Id == id);
+    if (order is null)
+        return Results.NotFound(new { message = "Không tìm thấy đơn hàng." });
+
+    if (order.Status != "Failed")
+        return Results.BadRequest(new { message = "Chỉ có thể thử lại đơn hàng ở trạng thái Failed." });
+
+    order.Status = "Pending";
+    await db.SaveChangesAsync();
+
+    await publisher.PublishOrderCreatedAsync(new
+    {
+        OrderId = order.Id,
+        CustomerName = order.CustomerName,
+        TotalAmount = order.Items.Sum(i => i.Quantity),
+        CreatedAt = DateTime.UtcNow
+    });
+
+    return Results.Ok(new { message = "Đã gửi lại đơn hàng vào hàng đợi xử lý.", order });
+});
 app.Run();
